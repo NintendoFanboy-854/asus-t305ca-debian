@@ -152,6 +152,7 @@ DCONF_PROFILE
   fi
   install -D -m 0644 "$SCRIPT_DIR/configs/gnome/00-t305ca-tablet" /etc/dconf/db/local.d/00-t305ca-tablet
   install -D -m 0644 "$SCRIPT_DIR/configs/fontconfig/local.conf" /etc/fonts/local.conf
+  install -D -m 0644 "$SCRIPT_DIR/configs/firefox-esr/99-t305ca-no-av1.js" /etc/firefox-esr/99-t305ca-no-av1.js
   fc-cache -f || true
   dconf update
   if [ -f /etc/gdm3/greeter.dconf-defaults ] && ! grep -q '^ambient-enabled=false' /etc/gdm3/greeter.dconf-defaults; then

@@ -63,6 +63,7 @@
 ## 注意事项
 
 - 五个内核驱动已注册到 DKMS，后续通过 `apt` 升级 Debian 内核时会自动编译；前提是已安装 `linux-headers-amd64` 元包（`install.sh` 会安装），否则升级内核后驱动不会为新内核重编。
+- `--with-gnome` 还会通过 `/etc/firefox-esr/99-t305ca-no-av1.js` 关闭 Firefox 的 AV1（Kaby Lake 核显不支持 AV1 硬解），让网站改发 H.264 / VP9，由核显经 VA-API 硬解，实测解码进程 CPU 从约 60% 降到约 4%，封装功耗从约 4.6 W 降到约 2.5 W。
 - `--with-gnome` 会安装 `Inter` + 思源黑体/宋体全字重并写入 `/etc/fonts/local.conf`；系统语言可自行用 `sudo update-locale LANG=zh_CN.UTF-8` 切换为中文。
 - 运行期间请勿使用 `modprobe -r` 热卸载 `ipu3_cio2` 或 `ov13850`。
 - 如需移除所有本仓库安装的驱动与配置，可执行 `sudo ./uninstall.sh` 后重启。
