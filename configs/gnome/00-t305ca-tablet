@@ -8,9 +8,18 @@ two-finger-scrolling-enabled=true
 
 [org/gnome/settings-daemon/plugins/power]
 ambient-enabled=true
+idle-dim=false
+sleep-inactive-ac-type='nothing'
+sleep-inactive-battery-type='nothing'
 
 [org/gnome/settings-daemon/peripherals/touchscreen]
 orientation-lock=false
+
+[org/gnome/desktop/screensaver]
+lock-enabled=false
+
+[org/gnome/desktop/session]
+idle-delay=uint32 0
 
 [org/gnome/mutter]
 experimental-features=['scale-monitor-framebuffer', 'xwayland-native-scaling']

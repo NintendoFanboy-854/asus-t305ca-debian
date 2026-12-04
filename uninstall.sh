@@ -9,7 +9,7 @@ fi
 
 systemctl disable --now t305ca-speaker-rotate.service >/dev/null 2>&1 || true
 
-for mod in t305ca-alc274 t305ca-tps68470 t305ca-ov13850; do
+for mod in t305ca-alc274 t305ca-tps68470 t305ca-ov13850 t305ca-asus-wmi; do
   dkms remove -m "$mod" -v 1.0 --all >/dev/null 2>&1 || true
   rm -rf "/usr/src/${mod}-1.0"
 done

@@ -14,10 +14,14 @@
    - `TPS68470` PMIC 时钟 / GPIO / 稳压器与 T305CA ACPI 板级上电序列
    - 后置 `OV13850/OV13858`（含 `DW9714` 对焦音圈与真实测试图寄存器 `0x5e00`）、前置 `OV5670` 与 `ipu-bridge`
    - `libcamera` IPU3 调优文件（`ov13858.yaml`、`ov5670.yaml`）与 DMA-BUF udev 权限规则
-3. **Wi-Fi、温控、指纹与系统启动**
+3. **ACPI / WMI 与自动亮度 (`dkms/t305ca-asus-wmi-1.0`)**
+   - 为 `T305CA` 增加 DMI quirk，启用 `wmi_force_als_set` 唤醒 EC 光线传感器（修复 `in_illuminance_input` 卡死在 `400 lux` 的问题，使 GNOME 自动亮度随真实环境光调节）
+   - 绕过 ASUS BIOS `WMNB.GALS` 的 `AE_NOT_FOUND` 缺陷，消除开机 ACPI 报错并暴露 `/sys/devices/platform/asus-nb-wmi/als_enable`
+   - 启用 `asus_wmi_kbd_dock_devid` (`SW_TABLET_MODE`)，识别磁吸键盘盖插拔状态
+4. **Wi-Fi、温控、指纹、启动与平板默认设置**
    - Intel 8260 禁用激进省电断流（`t305ca-wifi.conf`）
    - `grub` 参数（`iommu=pt loglevel=3 splash`）、`udev` ALSA 恢复规则修复
-   - 可选安装 GNOME 48 (Wayland) 触屏平板环境、拼音输入法与 `dconf` 默认配置
+   - 可选安装 GNOME 48 (Wayland) 触屏平板环境、拼音输入法与 `dconf` 默认配置（含关闭自动锁屏、关闭空闲息屏/自动休眠、自动旋转、自动亮度与分数缩放）
 
 ## 重装 Debian 后的恢复步骤
 
@@ -46,11 +50,11 @@
 ## 安装后可选操作
 
 - 录入指纹：运行 `fprintd-enroll`，或在 GNOME「设置 -> 用户」中直接录入。
-- 验证摄像头：运行 `timeout 15 cam -l` 或打开系统「相机（Snapshot）」。
+- 验证摄像头与光线传感器：运行 `timeout 15 cam -l`、`cat /sys/bus/iio/devices/iio:device0/in_illuminance_input` 或打开系统「相机（Snapshot）」。
 - 若将来在 GNOME 中通过 `NetworkManager` 管理 Wi-Fi，安装桌面时请确保无线网卡配置未在 `/etc/network/interfaces` 中锁定。
 
 ## 注意事项
 
-- 三个内核驱动已注册到 DKMS，后续通过 `apt` 升级 Debian 内核时会自动编译。
+- 四个内核驱动已注册到 DKMS，后续通过 `apt` 升级 Debian 内核时会自动编译。
 - 运行期间请勿使用 `modprobe -r` 热卸载 `ipu3_cio2` 或 `ov13850`。
 - 如需移除所有本仓库安装的驱动与配置，可执行 `sudo ./uninstall.sh` 后重启。

@@ -67,7 +67,7 @@ if [ "$SKIP_APT" -eq 0 ]; then
 fi
 
 KVER="$(uname -r)"
-for mod in t305ca-alc274 t305ca-tps68470 t305ca-ov13850; do
+for mod in t305ca-alc274 t305ca-tps68470 t305ca-ov13850 t305ca-asus-wmi; do
   dkms remove -m "$mod" -v 1.0 --all >/dev/null 2>&1 || true
   rm -rf "/usr/src/${mod}-1.0"
   cp -a "$SCRIPT_DIR/dkms/${mod}-1.0" "/usr/src/${mod}-1.0"
