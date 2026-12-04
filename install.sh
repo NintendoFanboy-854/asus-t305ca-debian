@@ -54,6 +54,8 @@ BASE_PKGS=(
   python3-gi
   bluez
   intel-media-va-driver
+  swh-plugins
+  power-profiles-daemon
 )
 
 if [ "$SKIP_APT" -eq 0 ]; then
@@ -67,7 +69,7 @@ if [ "$SKIP_APT" -eq 0 ]; then
 fi
 
 KVER="$(uname -r)"
-for mod in t305ca-alc274 t305ca-tps68470 t305ca-ov13850 t305ca-asus-wmi; do
+for mod in t305ca-alc274 t305ca-tps68470 t305ca-ov13850 t305ca-asus-wmi t305ca-hid-multitouch; do
   dkms remove -m "$mod" -v 1.0 --all >/dev/null 2>&1 || true
   rm -rf "/usr/src/${mod}-1.0"
   cp -a "$SCRIPT_DIR/dkms/${mod}-1.0" "/usr/src/${mod}-1.0"
@@ -79,14 +81,20 @@ done
 
 install -D -m 0644 "$SCRIPT_DIR/configs/modprobe.d/t305ca-camera.conf" /etc/modprobe.d/t305ca-camera.conf
 install -D -m 0644 "$SCRIPT_DIR/configs/modprobe.d/t305ca-wifi.conf" /etc/modprobe.d/t305ca-wifi.conf
+install -D -m 0644 "$SCRIPT_DIR/configs/modprobe.d/t305ca-keyboard.conf" /etc/modprobe.d/t305ca-keyboard.conf
 install -D -m 0644 "$SCRIPT_DIR/configs/udev/99-t305ca-camera-dmabuf.rules" /etc/udev/rules.d/99-t305ca-camera-dmabuf.rules
 install -D -m 0644 "$SCRIPT_DIR/configs/udev/90-alsa-restore.rules" /etc/udev/rules.d/90-alsa-restore.rules
+install -D -m 0644 "$SCRIPT_DIR/configs/udev/99-t305ca-fprint-wakeup.rules" /etc/udev/rules.d/99-t305ca-fprint-wakeup.rules
 install -D -m 0644 "$SCRIPT_DIR/configs/wireplumber/wireplumber.conf.d/50-t305ca-speaker-dsp.conf" /etc/wireplumber/wireplumber.conf.d/50-t305ca-speaker-dsp.conf
+install -D -m 0644 "$SCRIPT_DIR/configs/wireplumber/wireplumber.conf.d/51-t305ca-dmic-dsp.conf" /etc/wireplumber/wireplumber.conf.d/51-t305ca-dmic-dsp.conf
 install -D -m 0644 "$SCRIPT_DIR/configs/wireplumber/scripts/t305ca-speaker-dsp.lua" /etc/wireplumber/scripts/t305ca-speaker-dsp.lua
 install -D -m 0755 "$SCRIPT_DIR/configs/speaker-rotate/t305ca-speaker-rotate.py" /usr/local/bin/t305ca-speaker-rotate.py
 install -D -m 0644 "$SCRIPT_DIR/configs/speaker-rotate/t305ca-speaker-rotate.service" /etc/systemd/system/t305ca-speaker-rotate.service
 install -D -m 0755 "$SCRIPT_DIR/configs/als-brightness/t305ca-als-brightness.py" /usr/local/bin/t305ca-als-brightness.py
 install -D -m 0644 "$SCRIPT_DIR/configs/als-brightness/t305ca-als-brightness.service" /etc/systemd/system/t305ca-als-brightness.service
+install -D -m 0644 "$SCRIPT_DIR/configs/thermal/t305ca-dptf-trips.service" /etc/systemd/system/t305ca-dptf-trips.service
+install -D -m 0755 "$SCRIPT_DIR/configs/power-mode/t305ca-power-mode.py" /usr/local/bin/t305ca-power-mode.py
+install -D -m 0644 "$SCRIPT_DIR/configs/power-mode/t305ca-power-mode.service" /etc/systemd/system/t305ca-power-mode.service
 install -D -m 0644 "$SCRIPT_DIR/configs/libcamera/ipu3/ov13858.yaml" /usr/share/libcamera/ipa/ipu3/ov13858.yaml
 install -D -m 0644 "$SCRIPT_DIR/configs/libcamera/ipu3/ov5670.yaml" /usr/share/libcamera/ipa/ipu3/ov5670.yaml
 install -D -m 0644 "$SCRIPT_DIR/configs/grub/99-t305ca-iommu.cfg" /etc/default/grub.d/99-t305ca-iommu.cfg
@@ -96,9 +104,16 @@ if [ -d /etc/bluetooth ]; then
 fi
 
 systemctl daemon-reload
-systemctl enable thermald.service iio-sensor-proxy.service bluetooth.service t305ca-speaker-rotate.service t305ca-als-brightness.service || true
+systemctl enable thermald.service iio-sensor-proxy.service bluetooth.service power-profiles-daemon.service \
+  t305ca-speaker-rotate.service t305ca-als-brightness.service t305ca-dptf-trips.service t305ca-power-mode.service || true
 
 pam-auth-update --enable fprintd --package >/dev/null 2>&1 || true
+sed -i 's/pam_fprintd\.so max-tries=[0-9]\+/pam_fprintd.so max-tries=3/' /etc/pam.d/common-auth || true
+powerprofilesctl set balanced >/dev/null 2>&1 || true
+# Mute the inverted (phase-flipped) DMIC capture channel; WirePlumber uses the other one.
+amixer -c 0 sset Inverted nocap >/dev/null 2>&1 || true
+alsactl store >/dev/null 2>&1 || true
+udevadm trigger --subsystem-match=usb >/dev/null 2>&1 || true
 
 TARGET_USER="${SUDO_USER:-}"
 if [ -n "$TARGET_USER" ] && [ "$TARGET_USER" != "root" ] && id "$TARGET_USER" >/dev/null 2>&1; then
@@ -132,6 +147,10 @@ DCONF_PROFILE
   fi
   install -D -m 0644 "$SCRIPT_DIR/configs/gnome/00-t305ca-tablet" /etc/dconf/db/local.d/00-t305ca-tablet
   dconf update
+  if [ -f /etc/gdm3/greeter.dconf-defaults ] && ! grep -q '^ambient-enabled=false' /etc/gdm3/greeter.dconf-defaults; then
+    { echo; cat "$SCRIPT_DIR/configs/gnome/greeter-power.dconf"; } >> /etc/gdm3/greeter.dconf-defaults
+    /usr/share/gdm/generate-config || true
+  fi
   rm -f /etc/wireplumber/wireplumber.conf.d/51-t305ca-no-portal.conf
   systemctl set-default graphical.target
 fi

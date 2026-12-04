@@ -7,9 +7,9 @@ if [ "${EUID:-$(id -u)}" -ne 0 ]; then
   exit 1
 fi
 
-systemctl disable --now t305ca-speaker-rotate.service t305ca-als-brightness.service >/dev/null 2>&1 || true
+systemctl disable --now t305ca-speaker-rotate.service t305ca-als-brightness.service t305ca-dptf-trips.service t305ca-power-mode.service >/dev/null 2>&1 || true
 
-for mod in t305ca-alc274 t305ca-tps68470 t305ca-ov13850 t305ca-asus-wmi; do
+for mod in t305ca-alc274 t305ca-tps68470 t305ca-ov13850 t305ca-asus-wmi t305ca-hid-multitouch; do
   dkms remove -m "$mod" -v 1.0 --all >/dev/null 2>&1 || true
   rm -rf "/usr/src/${mod}-1.0"
 done
@@ -17,6 +17,12 @@ done
 rm -f \
   /etc/modprobe.d/t305ca-camera.conf \
   /etc/modprobe.d/t305ca-wifi.conf \
+  /etc/modprobe.d/t305ca-keyboard.conf \
+  /etc/udev/rules.d/99-t305ca-fprint-wakeup.rules \
+  /etc/wireplumber/wireplumber.conf.d/51-t305ca-dmic-dsp.conf \
+  /etc/systemd/system/t305ca-dptf-trips.service \
+  /usr/local/bin/t305ca-power-mode.py \
+  /etc/systemd/system/t305ca-power-mode.service \
   /etc/udev/rules.d/99-t305ca-camera-dmabuf.rules \
   /etc/udev/rules.d/90-alsa-restore.rules \
   /etc/wireplumber/wireplumber.conf.d/50-t305ca-speaker-dsp.conf \

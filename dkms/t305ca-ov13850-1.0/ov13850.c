@@ -44,6 +44,14 @@
 #define OV13850_ANA_GAIN_STEP		1
 #define OV13850_ANA_GAIN_DEFAULT	0x80
 
+#define OV13850_REG_DGTL_GAIN_R		0x5056
+#define OV13850_REG_DGTL_GAIN_G		0x5058
+#define OV13850_REG_DGTL_GAIN_B		0x505a
+#define OV13850_DGTL_GAIN_MIN		0
+#define OV13850_DGTL_GAIN_MAX		0xfff
+#define OV13850_DGTL_GAIN_STEP		1
+#define OV13850_DGTL_GAIN_DEFAULT	0x400
+
 #define OV13850_REG_VTS			0x380e
 #define OV13850_VTS_MAX			0x7fff
 
@@ -102,7 +110,7 @@ static const struct ov13850_mode supported_modes[] = {
 		.width = 4224,
 		.height = 3136,
 		.hts_r2a = 4512,
-		.hts_r1a = 4800,
+		.hts_r1a = 4762,
 		.vts_def = 3328,
 		.vts_min = 3328,
 		.link_freq_index = 0,
@@ -129,8 +137,8 @@ static const struct ov13850_mode supported_modes[] = {
 	{
 		.width = 2112,
 		.height = 1568,
-		.hts_r2a = 2400,
-		.hts_r1a = 2400,
+		.hts_r2a = 2918,
+		.hts_r1a = 2918,
 		.vts_def = 1664,
 		.vts_min = 1664,
 		.link_freq_index = 1,
@@ -143,8 +151,8 @@ static const struct ov13850_mode supported_modes[] = {
 	{
 		.width = 2112,
 		.height = 1188,
-		.hts_r2a = 2400,
-		.hts_r1a = 2400,
+		.hts_r2a = 2918,
+		.hts_r1a = 2918,
 		.vts_def = 1664,
 		.vts_min = 1664,
 		.link_freq_index = 1,
@@ -167,6 +175,9 @@ struct ov13850 {
 	struct v4l2_ctrl *vblank;
 	struct v4l2_ctrl *hblank;
 	struct v4l2_ctrl *exposure;
+	struct v4l2_ctrl *analogue_gain;
+	struct v4l2_ctrl *digital_gain;
+	struct v4l2_ctrl *frame_sync_cluster[3];
 
 	const struct ov13850_mode *cur_mode;
 
@@ -298,6 +309,70 @@ static int ov13850_identify_module(struct ov13850 *ov13850)
 	return 0;
 }
 
+static int ov13850_write_digital_gain(struct ov13850 *ov13850, u32 d_gain)
+{
+	int ret;
+
+	ret = ov13850_write_reg(ov13850, OV13850_REG_DGTL_GAIN_R, 2, d_gain);
+	if (ret)
+		return ret;
+
+	ret = ov13850_write_reg(ov13850, OV13850_REG_DGTL_GAIN_G, 2, d_gain);
+	if (ret)
+		return ret;
+
+	return ov13850_write_reg(ov13850, OV13850_REG_DGTL_GAIN_B, 2, d_gain);
+}
+
+static int ov13850_group_hold_begin(struct ov13850 *ov13850)
+{
+	return ov13850_write_reg(ov13850, OV13850_REG_GROUP_HOLD, 1, 0x00);
+}
+
+static int ov13850_group_hold_end(struct ov13850 *ov13850)
+{
+	int ret;
+
+	ret = ov13850_write_reg(ov13850, OV13850_REG_GROUP_HOLD, 1, 0x10);
+	if (ret)
+		return ret;
+
+	return ov13850_write_reg(ov13850, OV13850_REG_GROUP_HOLD, 1, 0xa0);
+}
+
+static int ov13850_set_frame_sync_ctrls(struct ov13850 *ov13850)
+{
+	int ret;
+
+	ret = ov13850_group_hold_begin(ov13850);
+	if (ret)
+		return ret;
+
+	if (ov13850->exposure->is_new) {
+		ret = ov13850_write_reg(ov13850, OV13850_REG_EXPOSURE, 3,
+					(u32)ov13850->exposure->val << 4);
+		if (ret)
+			return ret;
+	}
+
+	if (ov13850->analogue_gain->is_new) {
+		ret = ov13850_write_reg(ov13850, OV13850_REG_ANALOGUE_GAIN, 2,
+					clamp_t(u32, ov13850->analogue_gain->val >> 3,
+						0x10, 0xf8));
+		if (ret)
+			return ret;
+	}
+
+	if (ov13850->digital_gain->is_new) {
+		ret = ov13850_write_digital_gain(ov13850,
+						 ov13850->digital_gain->val);
+		if (ret)
+			return ret;
+	}
+
+	return ov13850_group_hold_end(ov13850);
+}
+
 static int ov13850_set_ctrl(struct v4l2_ctrl *ctrl)
 {
 	struct ov13850 *ov13850 = container_of(ctrl->handler,
@@ -318,17 +393,18 @@ static int ov13850_set_ctrl(struct v4l2_ctrl *ctrl)
 		return 0;
 
 	switch (ctrl->id) {
-	case V4L2_CID_ANALOGUE_GAIN:
-		ret = ov13850_write_reg(ov13850, OV13850_REG_ANALOGUE_GAIN,
-					2, clamp_t(u32, ctrl->val >> 3, 0x10, 0xf8));
-		break;
 	case V4L2_CID_EXPOSURE:
-		ret = ov13850_write_reg(ov13850, OV13850_REG_EXPOSURE,
-					3, (u32)ctrl->val << 4);
+		ret = ov13850_set_frame_sync_ctrls(ov13850);
 		break;
 	case V4L2_CID_VBLANK:
-		ret = ov13850_write_reg(ov13850, OV13850_REG_VTS,
-					2, ov13850->cur_mode->height + ctrl->val);
+		ret = ov13850_group_hold_begin(ov13850);
+		if (ret)
+			break;
+		ret = ov13850_write_reg(ov13850, OV13850_REG_VTS, 2,
+					ov13850->cur_mode->height + ctrl->val);
+		if (ret)
+			break;
+		ret = ov13850_group_hold_end(ov13850);
 		break;
 	case V4L2_CID_TEST_PATTERN:
 		ret = ov13850_write_reg(ov13850, OV13850_REG_TEST_PATTERN,
@@ -361,7 +437,7 @@ static int ov13850_init_controls(struct ov13850 *ov13850)
 	s64 mipi_pixel_rate, vblank_def, vblank_min, vblank_max, hblank, exp_max;
 	int ret;
 
-	ret = v4l2_ctrl_handler_init(ctrl_hdlr, 9);
+	ret = v4l2_ctrl_handler_init(ctrl_hdlr, 10);
 	if (ret)
 		return ret;
 
@@ -398,9 +474,19 @@ static int ov13850_init_controls(struct ov13850 *ov13850)
 	if (ov13850->hblank)
 		ov13850->hblank->flags |= V4L2_CTRL_FLAG_READ_ONLY;
 
-	v4l2_ctrl_new_std(ctrl_hdlr, &ov13850_ctrl_ops, V4L2_CID_ANALOGUE_GAIN,
-			  OV13850_ANA_GAIN_MIN, OV13850_ANA_GAIN_MAX,
-			  OV13850_ANA_GAIN_STEP, OV13850_ANA_GAIN_DEFAULT);
+	ov13850->analogue_gain = v4l2_ctrl_new_std(ctrl_hdlr, &ov13850_ctrl_ops,
+						   V4L2_CID_ANALOGUE_GAIN,
+						   OV13850_ANA_GAIN_MIN,
+						   OV13850_ANA_GAIN_MAX,
+						   OV13850_ANA_GAIN_STEP,
+						   OV13850_ANA_GAIN_DEFAULT);
+
+	ov13850->digital_gain = v4l2_ctrl_new_std(ctrl_hdlr, &ov13850_ctrl_ops,
+						  V4L2_CID_DIGITAL_GAIN,
+						  OV13850_DGTL_GAIN_MIN,
+						  OV13850_DGTL_GAIN_MAX,
+						  OV13850_DGTL_GAIN_STEP,
+						  OV13850_DGTL_GAIN_DEFAULT);
 
 	exp_max = ov13850->cur_mode->vts_def - 4;
 	ov13850->exposure = v4l2_ctrl_new_std(ctrl_hdlr, &ov13850_ctrl_ops,
@@ -417,6 +503,12 @@ static int ov13850_init_controls(struct ov13850 *ov13850)
 		ret = ctrl_hdlr->error;
 		goto err_free;
 	}
+
+	ov13850->frame_sync_cluster[0] = ov13850->exposure;
+	ov13850->frame_sync_cluster[1] = ov13850->analogue_gain;
+	ov13850->frame_sync_cluster[2] = ov13850->digital_gain;
+	v4l2_ctrl_cluster(ARRAY_SIZE(ov13850->frame_sync_cluster),
+			  ov13850->frame_sync_cluster);
 
 	ret = v4l2_fwnode_device_parse(&client->dev, &props);
 	if (ret)
@@ -889,6 +981,8 @@ static void ov13850_remove(struct i2c_client *client)
 }
 
 static const struct dev_pm_ops ov13850_pm_ops = {
+	SET_SYSTEM_SLEEP_PM_OPS(pm_runtime_force_suspend,
+				pm_runtime_force_resume)
 	SET_RUNTIME_PM_OPS(ov13850_power_off, ov13850_power_on, NULL)
 };
 

@@ -8,6 +8,7 @@
 #include <linux/mfd/tps68470.h>
 #include <linux/platform_device.h>
 #include <linux/platform_data/tps68470.h>
+#include <linux/pm.h>
 #include <linux/regmap.h>
 #include <linux/string.h>
 
@@ -24,10 +25,39 @@ static const struct mfd_cell tps68470_cros[] = {
 	{ .name = "tps68470_pmic_opregion" },
 };
 
+static bool tps68470_writeable_reg(struct device *dev, unsigned int reg)
+{
+	switch (reg) {
+	case TPS68470_REG_POSTDIV2 ... TPS68470_REG_CLKCFG2:
+	case TPS68470_REG_GPCTL0A ... TPS68470_REG_SGPO:
+	case TPS68470_REG_GPDO:
+	case TPS68470_REG_VCMVAL ... TPS68470_REG_VDCTL:
+	case TPS68470_REG_RESET:
+		return true;
+	default:
+		return false;
+	}
+}
+
+static bool tps68470_volatile_reg(struct device *dev, unsigned int reg)
+{
+	switch (reg) {
+	case TPS68470_REG_GPDI:
+	case TPS68470_REG_RESET:
+	case TPS68470_REG_REVID:
+		return true;
+	default:
+		return false;
+	}
+}
+
 static const struct regmap_config tps68470_regmap_config = {
 	.reg_bits = 8,
 	.val_bits = 8,
 	.max_register = TPS68470_REG_MAX,
+	.cache_type = REGCACHE_RBTREE,
+	.writeable_reg = tps68470_writeable_reg,
+	.volatile_reg = tps68470_volatile_reg,
 };
 
 static int tps68470_chip_init(struct device *dev, struct regmap *regmap)
@@ -242,6 +272,16 @@ static void skl_int3472_tps68470_remove(struct i2c_client *client)
 	}
 }
 
+static int tps68470_resume(struct device *dev)
+{
+	struct regmap *regmap = dev_get_drvdata(dev);
+
+	regcache_mark_dirty(regmap);
+	return regcache_sync(regmap);
+}
+
+static DEFINE_SIMPLE_DEV_PM_OPS(tps68470_pm_ops, NULL, tps68470_resume);
+
 static const struct acpi_device_id int3472_device_id[] = {
 	{ "INT3472", 0 },
 	{ }
@@ -251,6 +291,7 @@ MODULE_DEVICE_TABLE(acpi, int3472_device_id);
 static struct i2c_driver int3472_tps68470 = {
 	.driver = {
 		.name = "int3472-tps68470",
+		.pm = pm_sleep_ptr(&tps68470_pm_ops),
 		.acpi_match_table = int3472_device_id,
 	},
 	.probe = skl_int3472_tps68470_probe,

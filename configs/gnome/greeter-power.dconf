@@ -1,0 +1,7 @@
+# Appended to /etc/gdm3/greeter.dconf-defaults by install.sh --with-gnome.
+# Stops the GDM greeter's gsd-power from fighting t305ca-als-brightness.
+[org/gnome/settings-daemon/plugins/power]
+ambient-enabled=false
+idle-dim=false
+sleep-inactive-ac-type='nothing'
+sleep-inactive-battery-type='nothing'

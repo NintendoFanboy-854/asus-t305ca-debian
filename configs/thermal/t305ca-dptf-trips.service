@@ -1,0 +1,12 @@
+[Unit]
+Description=ASUS T305CA DPTF SEN1-SEN4 Trip Point Initialization
+Before=thermald.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'for z in /sys/class/thermal/thermal_zone*; do [ -r "$z/type" ] || continue; t=$(cat "$z/type"); case "$t" in SEN1|SEN2|SEN3|SEN4) [ -w "$z/trip_point_0_temp" ] && printf 42000 > "$z/trip_point_0_temp" || true; [ -w "$z/trip_point_1_temp" ] && printf 48000 > "$z/trip_point_1_temp" || true ;; esac; done'
+
+[Install]
+WantedBy=multi-user.target
+WantedBy=thermald.service

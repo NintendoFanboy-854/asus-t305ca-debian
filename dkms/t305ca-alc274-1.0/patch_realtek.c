@@ -117,6 +117,8 @@ struct alc_spec {
 	void (*init_hook)(struct hda_codec *codec);
 	void (*power_hook)(struct hda_codec *codec);
 	void (*shutup)(struct hda_codec *codec);
+	void (*t305ca_orig_hp_automute_hook)(struct hda_codec *codec,
+					     struct hda_jack_callback *jack);
 
 	int init_amp;
 	int codec_variant;	/* flag for other variants */
@@ -6876,6 +6878,9 @@ static void alc274_t305ca_amp_ctrl_locked(struct hda_codec *codec, bool enable)
 			t305ca_amp_on = false;
 			return;
 		}
+		/* Ensure MCLK is active before de-asserting TI amp EAPD */
+		if (c66 < 0 || (c66 & 0x0018))
+			alc_update_coef_idx(codec, 0x66, 0x0018, 0x0000);
 		alc_update_coef_idx(codec, 0x10, 0xc000, 0x8000);
 		if (c10 < 0 || (c10 & 0x4000))
 			msleep(100);
@@ -6917,8 +6922,25 @@ static int alc274_t305ca_rot_put(struct snd_kcontrol *kcontrol,
 	t305ca_orientation = val;
 	/* Avoid waking idle codec/amp; apply COEF 0x68 immediately only while playing */
 	if (t305ca_amp_on) {
+		int l15 = snd_hda_codec_amp_read(codec, 0x15, 0, HDA_OUTPUT, 0);
+		int r15 = snd_hda_codec_amp_read(codec, 0x15, 1, HDA_OUTPUT, 0);
+		int l17 = snd_hda_codec_amp_read(codec, 0x17, 0, HDA_OUTPUT, 0);
+		int r17 = snd_hda_codec_amp_read(codec, 0x17, 1, HDA_OUTPUT, 0);
+
+		snd_hda_codec_write(codec, 0x15, 0, AC_VERB_SET_AMP_GAIN_MUTE,
+				    AMP_OUT_MUTE);
+		snd_hda_codec_write(codec, 0x17, 0, AC_VERB_SET_AMP_GAIN_MUTE,
+				    AMP_OUT_MUTE);
 		msleep(10);
 		alc_write_coef_idx(codec, 0x68, t305ca_rot_coef68[val]);
+		snd_hda_codec_write(codec, 0x15, 0, AC_VERB_SET_AMP_GAIN_MUTE,
+				    AC_AMP_SET_OUTPUT | AC_AMP_SET_LEFT | (l15 & 0xff));
+		snd_hda_codec_write(codec, 0x15, 0, AC_VERB_SET_AMP_GAIN_MUTE,
+				    AC_AMP_SET_OUTPUT | AC_AMP_SET_RIGHT | (r15 & 0xff));
+		snd_hda_codec_write(codec, 0x17, 0, AC_VERB_SET_AMP_GAIN_MUTE,
+				    AC_AMP_SET_OUTPUT | AC_AMP_SET_LEFT | (l17 & 0xff));
+		snd_hda_codec_write(codec, 0x17, 0, AC_VERB_SET_AMP_GAIN_MUTE,
+				    AC_AMP_SET_OUTPUT | AC_AMP_SET_RIGHT | (r17 & 0xff));
 	}
 	mutex_unlock(&t305ca_lock);
 	return 1;
@@ -6937,7 +6959,10 @@ static void alc274_t305ca_hp_automute_hook(struct hda_codec *codec,
 {
 	struct alc_spec *spec = codec->spec;
 
-	snd_hda_gen_hp_automute(codec, jack);
+	if (spec->t305ca_orig_hp_automute_hook)
+		spec->t305ca_orig_hp_automute_hook(codec, jack);
+	else
+		snd_hda_gen_hp_automute(codec, jack);
 
 	mutex_lock(&t305ca_lock);
 	if (spec->gen.hp_jack_present)
@@ -6975,8 +7000,8 @@ static void alc274_t305ca_playback_hook(struct hda_pcm_stream *hinfo,
 static void alc274_t305ca_shutup(struct hda_codec *codec)
 {
 	mutex_lock(&t305ca_lock);
-	t305ca_playback_active = false;
 	alc274_t305ca_amp_ctrl_locked(codec, false);
+	alc_update_coef_idx(codec, 0x40, 0x1000, 0x0000);
 	mutex_unlock(&t305ca_lock);
 	alc_default_shutup(codec);
 }
@@ -6989,23 +7014,39 @@ static void alc274_fixup_asus_t305ca(struct hda_codec *codec,
 	switch (action) {
 	case HDA_FIXUP_ACT_PRE_PROBE: {
 		static const hda_nid_t conn[] = { 0x02, 0x03 };
+		u32 caps;
 
 		snd_hda_override_conn_list(codec, 0x15, ARRAY_SIZE(conn), conn);
+		caps = query_amp_caps(codec, 0x03, HDA_OUTPUT);
+		if (((caps & AC_AMPCAP_NUM_STEPS) >> AC_AMPCAP_NUM_STEPS_SHIFT) > 0x53) {
+			caps &= ~AC_AMPCAP_NUM_STEPS;
+			caps |= 0x53 << AC_AMPCAP_NUM_STEPS_SHIFT;
+			if (snd_hda_override_amp_caps(codec, 0x03, HDA_OUTPUT, caps))
+				codec_warn(codec, "failed to override amp caps for NID 0x03\n");
+		}
 		spec->gen.inv_dmic_split = 1;
 		codec->power_save_node = 0;
 		spec->shutup = alc274_t305ca_shutup;
 		break;
 	}
 	case HDA_FIXUP_ACT_PROBE:
-		spec->gen.pcm_playback_hook = alc274_t305ca_playback_hook;
+		alc269_fixup_limit_int_mic_boost(codec, fix, action);
+		if (spec->gen.hp_automute_hook != alc274_t305ca_hp_automute_hook)
+			spec->t305ca_orig_hp_automute_hook = spec->gen.hp_automute_hook;
 		spec->gen.hp_automute_hook = alc274_t305ca_hp_automute_hook;
+		spec->gen.pcm_playback_hook = alc274_t305ca_playback_hook;
 		snd_hda_gen_add_kctl(&spec->gen, NULL, &alc274_t305ca_rot_ctl);
 		break;
 	case HDA_FIXUP_ACT_INIT:
 		mutex_lock(&t305ca_lock);
+		t305ca_amp_on = false;
+		alc_update_coef_idx(codec, 0x66, 0x0018, 0x0000);
 		alc_write_coef_idx(codec, 0x40, 0x8800);
 		alc_write_coef_idx(codec, 0x68, t305ca_rot_coef68[t305ca_orientation]);
-		alc274_t305ca_amp_ctrl_locked(codec, false);
+		if (t305ca_playback_active && !spec->gen.hp_jack_present)
+			alc274_t305ca_amp_ctrl_locked(codec, true);
+		else
+			alc274_t305ca_amp_ctrl_locked(codec, false);
 		mutex_unlock(&t305ca_lock);
 		break;
 	}
@@ -8427,6 +8468,7 @@ enum {
 	ALC294_FIXUP_BASS_SPEAKER_15,
 	ALC283_FIXUP_DELL_HP_RESUME,
 	ALC294_FIXUP_ASUS_CS35L41_SPI_2,
+	ALC274_FIXUP_ASUS_T305CA_HEADSET_MIC,
 	ALC274_FIXUP_ASUS_T305CA,
 };
 
@@ -10908,11 +10950,20 @@ static const struct hda_fixup alc269_fixups[] = {
 		.chained = true,
 		.chain_id = ALC294_FIXUP_ASUS_HEADSET_MIC,
 	},
+	[ALC274_FIXUP_ASUS_T305CA_HEADSET_MIC] = {
+		.type = HDA_FIXUP_PINS,
+		.v.pins = (const struct hda_pintbl[]) {
+			{ 0x19, 0x03a1913c }, /* use as headset mic, without its own jack detect */
+			{ }
+		},
+		.chained = true,
+		.chain_id = ALC269_FIXUP_HEADSET_MODE_NO_HP_MIC,
+	},
 	[ALC274_FIXUP_ASUS_T305CA] = {
 		.type = HDA_FIXUP_FUNC,
 		.v.func = alc274_fixup_asus_t305ca,
-		.chained = true,
-		.chain_id = ALC269_FIXUP_STARLABS_LIMIT_INT_MIC_BOOST,
+		.chained_before = true,
+		.chain_id = ALC274_FIXUP_ASUS_T305CA_HEADSET_MIC,
 	},
 };
 

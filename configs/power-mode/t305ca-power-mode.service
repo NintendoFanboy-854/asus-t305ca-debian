@@ -1,0 +1,13 @@
+[Unit]
+Description=ASUS T305CA Dock-Aware Power Mode Service (PAD_MODE/NB_MODE)
+After=thermald.service
+Wants=thermald.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -B -u /usr/local/bin/t305ca-power-mode.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

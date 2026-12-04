@@ -83,9 +83,32 @@ static int tps68470_clk_is_prepared(struct clk_hw *hw)
 	return val & TPS68470_PLL_EN_MASK;
 }
 
+static unsigned int tps68470_clk_cfg_lookup(unsigned long rate);
+
+static void tps68470_clk_program(struct tps68470_clkdata *clkdata,
+				 unsigned int idx)
+{
+	regmap_write(clkdata->regmap, TPS68470_REG_BOOSTDIV, clk_freqs[idx].boostdiv);
+	regmap_write(clkdata->regmap, TPS68470_REG_BUCKDIV, clk_freqs[idx].buckdiv);
+	regmap_write(clkdata->regmap, TPS68470_REG_PLLSWR, TPS68470_PLLSWR_DEFAULT);
+	regmap_write(clkdata->regmap, TPS68470_REG_XTALDIV, clk_freqs[idx].xtaldiv);
+	regmap_write(clkdata->regmap, TPS68470_REG_PLLDIV, clk_freqs[idx].plldiv);
+	regmap_write(clkdata->regmap, TPS68470_REG_POSTDIV, clk_freqs[idx].postdiv);
+	regmap_write(clkdata->regmap, TPS68470_REG_POSTDIV2, clk_freqs[idx].postdiv);
+	regmap_write(clkdata->regmap, TPS68470_REG_CLKCFG2, TPS68470_CLKCFG2_DRV_STR_2MA);
+
+	regmap_write(clkdata->regmap, TPS68470_REG_PLLCTL,
+		     TPS68470_OSC_EXT_CAP_DEFAULT << TPS68470_OSC_EXT_CAP_SHIFT |
+		     TPS68470_CLK_SRC_XTAL << TPS68470_CLK_SRC_SHIFT);
+}
+
 static int tps68470_clk_prepare(struct clk_hw *hw)
 {
 	struct tps68470_clkdata *clkdata = to_tps68470_clkdata(hw);
+	unsigned int idx = tps68470_clk_cfg_lookup(clkdata->rate);
+
+	/* Reprogram PLL dividers/clock config so post-S3 resume starts cleanly */
+	tps68470_clk_program(clkdata, idx);
 
 	regmap_write(clkdata->regmap, TPS68470_REG_CLKCFG1,
 			   (TPS68470_PLL_OUTPUT_ENABLE << TPS68470_OUTPUT_A_SHIFT) |
@@ -163,19 +186,7 @@ static int tps68470_clk_set_rate(struct clk_hw *hw, unsigned long rate,
 	if (rate != clk_freqs[idx].freq)
 		return -EINVAL;
 
-	regmap_write(clkdata->regmap, TPS68470_REG_BOOSTDIV, clk_freqs[idx].boostdiv);
-	regmap_write(clkdata->regmap, TPS68470_REG_BUCKDIV, clk_freqs[idx].buckdiv);
-	regmap_write(clkdata->regmap, TPS68470_REG_PLLSWR, TPS68470_PLLSWR_DEFAULT);
-	regmap_write(clkdata->regmap, TPS68470_REG_XTALDIV, clk_freqs[idx].xtaldiv);
-	regmap_write(clkdata->regmap, TPS68470_REG_PLLDIV, clk_freqs[idx].plldiv);
-	regmap_write(clkdata->regmap, TPS68470_REG_POSTDIV, clk_freqs[idx].postdiv);
-	regmap_write(clkdata->regmap, TPS68470_REG_POSTDIV2, clk_freqs[idx].postdiv);
-	regmap_write(clkdata->regmap, TPS68470_REG_CLKCFG2, TPS68470_CLKCFG2_DRV_STR_2MA);
-
-	regmap_write(clkdata->regmap, TPS68470_REG_PLLCTL,
-		     TPS68470_OSC_EXT_CAP_DEFAULT << TPS68470_OSC_EXT_CAP_SHIFT |
-		     TPS68470_CLK_SRC_XTAL << TPS68470_CLK_SRC_SHIFT);
-
+	tps68470_clk_program(clkdata, idx);
 	clkdata->rate = rate;
 
 	return 0;
