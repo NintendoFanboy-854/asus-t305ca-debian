@@ -85,6 +85,8 @@ install -D -m 0644 "$SCRIPT_DIR/configs/wireplumber/wireplumber.conf.d/50-t305ca
 install -D -m 0644 "$SCRIPT_DIR/configs/wireplumber/scripts/t305ca-speaker-dsp.lua" /etc/wireplumber/scripts/t305ca-speaker-dsp.lua
 install -D -m 0755 "$SCRIPT_DIR/configs/speaker-rotate/t305ca-speaker-rotate.py" /usr/local/bin/t305ca-speaker-rotate.py
 install -D -m 0644 "$SCRIPT_DIR/configs/speaker-rotate/t305ca-speaker-rotate.service" /etc/systemd/system/t305ca-speaker-rotate.service
+install -D -m 0755 "$SCRIPT_DIR/configs/als-brightness/t305ca-als-brightness.py" /usr/local/bin/t305ca-als-brightness.py
+install -D -m 0644 "$SCRIPT_DIR/configs/als-brightness/t305ca-als-brightness.service" /etc/systemd/system/t305ca-als-brightness.service
 install -D -m 0644 "$SCRIPT_DIR/configs/libcamera/ipu3/ov13858.yaml" /usr/share/libcamera/ipa/ipu3/ov13858.yaml
 install -D -m 0644 "$SCRIPT_DIR/configs/libcamera/ipu3/ov5670.yaml" /usr/share/libcamera/ipa/ipu3/ov5670.yaml
 install -D -m 0644 "$SCRIPT_DIR/configs/grub/99-t305ca-iommu.cfg" /etc/default/grub.d/99-t305ca-iommu.cfg
@@ -94,7 +96,7 @@ if [ -d /etc/bluetooth ]; then
 fi
 
 systemctl daemon-reload
-systemctl enable thermald.service iio-sensor-proxy.service bluetooth.service t305ca-speaker-rotate.service || true
+systemctl enable thermald.service iio-sensor-proxy.service bluetooth.service t305ca-speaker-rotate.service t305ca-als-brightness.service || true
 
 pam-auth-update --enable fprintd --package >/dev/null 2>&1 || true
 

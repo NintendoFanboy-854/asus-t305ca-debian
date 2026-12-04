@@ -7,7 +7,7 @@ natural-scroll=true
 two-finger-scrolling-enabled=true
 
 [org/gnome/settings-daemon/plugins/power]
-ambient-enabled=true
+ambient-enabled=false
 idle-dim=false
 sleep-inactive-ac-type='nothing'
 sleep-inactive-battery-type='nothing'

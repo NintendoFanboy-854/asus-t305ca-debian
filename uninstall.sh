@@ -7,7 +7,7 @@ if [ "${EUID:-$(id -u)}" -ne 0 ]; then
   exit 1
 fi
 
-systemctl disable --now t305ca-speaker-rotate.service >/dev/null 2>&1 || true
+systemctl disable --now t305ca-speaker-rotate.service t305ca-als-brightness.service >/dev/null 2>&1 || true
 
 for mod in t305ca-alc274 t305ca-tps68470 t305ca-ov13850 t305ca-asus-wmi; do
   dkms remove -m "$mod" -v 1.0 --all >/dev/null 2>&1 || true
@@ -23,6 +23,9 @@ rm -f \
   /etc/wireplumber/scripts/t305ca-speaker-dsp.lua \
   /usr/local/bin/t305ca-speaker-rotate.py \
   /etc/systemd/system/t305ca-speaker-rotate.service \
+  /usr/local/bin/t305ca-als-brightness.py \
+  /etc/systemd/system/t305ca-als-brightness.service \
+  /var/lib/t305ca-als-brightness.json \
   /usr/share/libcamera/ipa/ipu3/ov13858.yaml \
   /usr/share/libcamera/ipa/ipu3/ov5670.yaml \
   /etc/default/grub.d/99-t305ca-iommu.cfg

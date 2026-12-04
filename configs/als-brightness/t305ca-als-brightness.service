@@ -1,0 +1,13 @@
+[Unit]
+Description=ASUS T305CA Windows-Aligned ACPI OALR Auto-Brightness Service
+After=iio-sensor-proxy.service
+Wants=iio-sensor-proxy.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -u /usr/local/bin/t305ca-als-brightness.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

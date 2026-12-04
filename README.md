@@ -14,14 +14,15 @@
    - `TPS68470` PMIC 时钟 / GPIO / 稳压器与 T305CA ACPI 板级上电序列
    - 后置 `OV13850/OV13858`（含 `DW9714` 对焦音圈与真实测试图寄存器 `0x5e00`）、前置 `OV5670` 与 `ipu-bridge`
    - `libcamera` IPU3 调优文件（`ov13858.yaml`、`ov5670.yaml`）与 DMA-BUF udev 权限规则
-3. **ACPI / WMI 与自动亮度 (`dkms/t305ca-asus-wmi-1.0`)**
-   - 为 `T305CA` 增加 DMI quirk，启用 `wmi_force_als_set` 唤醒 EC 光线传感器（修复 `in_illuminance_input` 卡死在 `400 lux` 的问题，使 GNOME 自动亮度随真实环境光调节）
+3. **ACPI / WMI、键盘底座与 Windows 对齐的自动亮度 (`dkms/t305ca-asus-wmi-1.0` + `t305ca-als-brightness.service`)**
+   - 为 `T305CA` 增加 DMI quirk，启用 `wmi_force_als_set` 唤醒 EC 光线传感器（修复 `in_illuminance_input` 卡死在 `400 lux` 的问题）
    - 绕过 ASUS BIOS `WMNB.GALS` 的 `AE_NOT_FOUND` 缺陷，消除开机 ACPI 报错并暴露 `/sys/devices/platform/asus-nb-wmi/als_enable`
    - 启用 `asus_wmi_kbd_dock_devid` (`SW_TABLET_MODE`)，识别磁吸键盘盖插拔状态
+   - 部署 `t305ca-als-brightness.service` 替代 GNOME 自带的线性 `gsd-power` 自动亮度（后者会忽略 ACPI `_ALR` 曲线并在低照度下压低至 ~3.9%）；直接套用 T305CA DSDT 原生 16 点 `OALR` (`ACPI0008._ALR`) 分段响应曲线，并自动记忆用户手动微调基准
 4. **Wi-Fi、温控、指纹、启动与平板默认设置**
    - Intel 8260 禁用激进省电断流（`t305ca-wifi.conf`）
    - `grub` 参数（`iommu=pt loglevel=3 splash`）、`udev` ALSA 恢复规则修复
-   - 可选安装 GNOME 48 (Wayland) 触屏平板环境、拼音输入法与 `dconf` 默认配置（含关闭自动锁屏、关闭空闲息屏/自动休眠、自动旋转、自动亮度与分数缩放）
+   - 可选安装 GNOME 48 (Wayland) 触屏平板环境、拼音输入法与 `dconf` 默认配置（关闭自动锁屏、关闭空闲息屏/自动休眠、关闭线性 `ambient-enabled`、启用自动旋转与分数缩放）
 
 ## 重装 Debian 后的恢复步骤
 
