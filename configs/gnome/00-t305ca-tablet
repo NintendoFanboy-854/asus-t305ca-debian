@@ -1,0 +1,16 @@
+[org/gnome/desktop/input-sources]
+sources=[('xkb', 'us'), ('ibus', 'libpinyin')]
+
+[org/gnome/desktop/peripherals/touchpad]
+tap-to-click=true
+natural-scroll=true
+two-finger-scrolling-enabled=true
+
+[org/gnome/settings-daemon/plugins/power]
+ambient-enabled=true
+
+[org/gnome/settings-daemon/peripherals/touchscreen]
+orientation-lock=false
+
+[org/gnome/mutter]
+experimental-features=['scale-monitor-framebuffer', 'xwayland-native-scaling']

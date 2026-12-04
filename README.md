@@ -1,0 +1,56 @@
+# ASUS Transformer 3 (T305CA) Debian 13 驱动与系统配置包
+
+适用于 ASUS Transformer 3 (`T305CA`, Intel Core m3-7Y30) 在 Debian 13 (trixie, Linux 6.12+) 上的完整硬件适配包。
+
+## 已包含的适配内容
+
+1. **音频 (`dkms/t305ca-alc274-1.0` + WirePlumber DSP + 随屏旋转)**
+   - Realtek ALC274 + TI 功放 MCLK/EAPD 按需门控（待机休眠、避免低频噪声）
+   - 耳机自动静音钩子（兼容 PipeWire）与 4 扬声器方向 ALSA 控件 (`Speaker Orientation`)
+   - 双麦克风相位修复（`inv_dmic_split`）
+   - 提取自原厂 ICEsound 的 8 段扬声器 EQ（`50-t305ca-speaker-dsp.conf` + `t305ca-speaker-dsp.lua`，仅在扬声器路径激活）
+   - `t305ca-speaker-rotate.service` 监听 `iio-sensor-proxy` 自动同步扬声器声道方向
+2. **前后摄像头与电源管理 (`dkms/t305ca-tps68470-1.0` + `dkms/t305ca-ov13850-1.0` + `libcamera`)**
+   - `TPS68470` PMIC 时钟 / GPIO / 稳压器与 T305CA ACPI 板级上电序列
+   - 后置 `OV13850/OV13858`（含 `DW9714` 对焦音圈与真实测试图寄存器 `0x5e00`）、前置 `OV5670` 与 `ipu-bridge`
+   - `libcamera` IPU3 调优文件（`ov13858.yaml`、`ov5670.yaml`）与 DMA-BUF udev 权限规则
+3. **Wi-Fi、温控、指纹与系统启动**
+   - Intel 8260 禁用激进省电断流（`t305ca-wifi.conf`）
+   - `grub` 参数（`iommu=pt loglevel=3 splash`）、`udev` ALSA 恢复规则修复
+   - 可选安装 GNOME 48 (Wayland) 触屏平板环境、拼音输入法与 `dconf` 默认配置
+
+## 重装 Debian 后的恢复步骤
+
+1. 安装基础系统（Debian 13 amd64）并连网后安装 `git`：
+   ```bash
+   sudo apt update && sudo apt install -y git
+   ```
+2. 克隆本仓库并执行一键安装：
+   - 仅安装驱动与硬件服务（适合无桌面或自己选桌面）：
+     ```bash
+     git clone https://github.com/NintendoFanboy-854/asus-t305ca-debian.git
+     cd asus-t305ca-debian
+     sudo ./install.sh
+     ```
+   - 连同 GNOME 48 平板桌面、浏览器、中文输入法与触屏设置一起安装：
+     ```bash
+     git clone https://github.com/NintendoFanboy-854/asus-t305ca-debian.git
+     cd asus-t305ca-debian
+     sudo ./install.sh --with-gnome
+     ```
+3. 重启电脑：
+   ```bash
+   sudo systemctl reboot
+   ```
+
+## 安装后可选操作
+
+- 录入指纹：运行 `fprintd-enroll`，或在 GNOME「设置 -> 用户」中直接录入。
+- 验证摄像头：运行 `timeout 15 cam -l` 或打开系统「相机（Snapshot）」。
+- 若将来在 GNOME 中通过 `NetworkManager` 管理 Wi-Fi，安装桌面时请确保无线网卡配置未在 `/etc/network/interfaces` 中锁定。
+
+## 注意事项
+
+- 三个内核驱动已注册到 DKMS，后续通过 `apt` 升级 Debian 内核时会自动编译。
+- 运行期间请勿使用 `modprobe -r` 热卸载 `ipu3_cio2` 或 `ov13850`。
+- 如需移除所有本仓库安装的驱动与配置，可执行 `sudo ./uninstall.sh` 后重启。

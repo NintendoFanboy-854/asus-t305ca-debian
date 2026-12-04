@@ -1,0 +1,2 @@
+SUBSYSTEM=="dma_heap", KERNEL=="system", GROUP="video", MODE="0660"
+KERNEL=="udmabuf", GROUP="video", MODE="0660"
