@@ -85,6 +85,7 @@ install -D -m 0644 "$SCRIPT_DIR/configs/modprobe.d/t305ca-keyboard.conf" /etc/mo
 install -D -m 0644 "$SCRIPT_DIR/configs/udev/99-t305ca-camera-dmabuf.rules" /etc/udev/rules.d/99-t305ca-camera-dmabuf.rules
 install -D -m 0644 "$SCRIPT_DIR/configs/udev/90-alsa-restore.rules" /etc/udev/rules.d/90-alsa-restore.rules
 install -D -m 0644 "$SCRIPT_DIR/configs/udev/99-t305ca-fprint-wakeup.rules" /etc/udev/rules.d/99-t305ca-fprint-wakeup.rules
+install -D -m 0644 "$SCRIPT_DIR/configs/udev/99-t305ca-keyboard-bind.rules" /etc/udev/rules.d/99-t305ca-keyboard-bind.rules
 install -D -m 0644 "$SCRIPT_DIR/configs/wireplumber/wireplumber.conf.d/50-t305ca-speaker-dsp.conf" /etc/wireplumber/wireplumber.conf.d/50-t305ca-speaker-dsp.conf
 install -D -m 0644 "$SCRIPT_DIR/configs/wireplumber/wireplumber.conf.d/51-t305ca-dmic-dsp.conf" /etc/wireplumber/wireplumber.conf.d/51-t305ca-dmic-dsp.conf
 install -D -m 0644 "$SCRIPT_DIR/configs/wireplumber/scripts/t305ca-speaker-dsp.lua" /etc/wireplumber/scripts/t305ca-speaker-dsp.lua
@@ -129,6 +130,9 @@ if [ "$WITH_GNOME" -eq 1 ]; then
       xdg-desktop-portal-gnome
       xdg-desktop-portal-gtk
       fonts-noto-cjk
+      fonts-noto-cjk-extra
+      fonts-noto-core
+      fonts-inter
       fonts-noto-color-emoji
       gnome-tweaks
     )
@@ -146,6 +150,8 @@ system-db:local
 DCONF_PROFILE
   fi
   install -D -m 0644 "$SCRIPT_DIR/configs/gnome/00-t305ca-tablet" /etc/dconf/db/local.d/00-t305ca-tablet
+  install -D -m 0644 "$SCRIPT_DIR/configs/fontconfig/local.conf" /etc/fonts/local.conf
+  fc-cache -f || true
   dconf update
   if [ -f /etc/gdm3/greeter.dconf-defaults ] && ! grep -q '^ambient-enabled=false' /etc/gdm3/greeter.dconf-defaults; then
     { echo; cat "$SCRIPT_DIR/configs/gnome/greeter-power.dconf"; } >> /etc/gdm3/greeter.dconf-defaults

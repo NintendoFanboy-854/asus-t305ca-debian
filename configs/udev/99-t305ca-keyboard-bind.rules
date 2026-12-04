@@ -1,0 +1,1 @@
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="184a", ATTR{bInterfaceNumber}=="00", RUN+="/usr/bin/systemd-run --no-block --quiet /bin/sh -c 'sleep 2; [ -e /sys/bus/usb/devices/%k/driver ] || echo %k > /sys/bus/usb/drivers/usbhid/bind 2>/dev/null || true'"

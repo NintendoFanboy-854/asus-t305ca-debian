@@ -19,6 +19,8 @@ rm -f \
   /etc/modprobe.d/t305ca-wifi.conf \
   /etc/modprobe.d/t305ca-keyboard.conf \
   /etc/udev/rules.d/99-t305ca-fprint-wakeup.rules \
+  /etc/udev/rules.d/99-t305ca-keyboard-bind.rules \
+  /etc/fonts/local.conf \
   /etc/wireplumber/wireplumber.conf.d/51-t305ca-dmic-dsp.conf \
   /etc/systemd/system/t305ca-dptf-trips.service \
   /usr/local/bin/t305ca-power-mode.py \

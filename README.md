@@ -21,7 +21,7 @@
    - 启用 `asus_wmi_kbd_dock_devid` (`SW_TABLET_MODE`)，识别磁吸键盘盖插拔状态
    - 部署 `t305ca-als-brightness.service` 替代 GNOME 自带的线性 `gsd-power` 自动亮度（后者会忽略 ACPI `_ALR` 曲线并在低照度下压低至 ~3.9%）；直接套用 T305CA DSDT 原生 16 点 `OALR` (`ACPI0008._ALR`) 分段响应曲线，并自动记忆用户手动微调基准
    - `t305ca-hid-multitouch`：键盘底座背光 (`asus::kbd_backlight`)、多媒体键映射与精确式触控板多点触控
-   - `t305ca-keyboard.conf` / `usbcore.quirks=0b05:184a:n`：为键盘底座的 USB 控制传输增加 200 ms 间隔，避免开机或热插拔时 `usbhid 1-7:1.0 ... -32` 导致键盘无法绑定
+   - `t305ca-keyboard.conf` / `usbcore.quirks=0b05:184a:gn`：为键盘底座的 USB 控制传输增加 200 ms 间隔，避免开机或热插拔时 `usbhid 1-7:1.0 ... -32` 导致键盘无法绑定
 4. **Wi-Fi、温控、功耗、指纹、启动与平板默认设置**
    - `t305ca-dptf-trips.service` 为 `SEN1..SEN4` 写入触发点后再启动 `thermald`；`t305ca-power-mode.service` 按是否接键盘底座切换 RAPL 功耗上限，并使用 `power-profiles-daemon` 的 `balanced` 模式
    - `99-t305ca-fprint-wakeup.rules` 启用指纹读取器唤醒，`pam_fprintd` 限制 `max-tries=3`
@@ -62,6 +62,7 @@
 
 ## 注意事项
 
-- 五个内核驱动已注册到 DKMS，后续通过 `apt` 升级 Debian 内核时会自动编译。
+- 五个内核驱动已注册到 DKMS，后续通过 `apt` 升级 Debian 内核时会自动编译；前提是已安装 `linux-headers-amd64` 元包（`install.sh` 会安装），否则升级内核后驱动不会为新内核重编。
+- `--with-gnome` 会安装 `Inter` + 思源黑体/宋体全字重并写入 `/etc/fonts/local.conf`；系统语言可自行用 `sudo update-locale LANG=zh_CN.UTF-8` 切换为中文。
 - 运行期间请勿使用 `modprobe -r` 热卸载 `ipu3_cio2` 或 `ov13850`。
 - 如需移除所有本仓库安装的驱动与配置，可执行 `sudo ./uninstall.sh` 后重启。

@@ -23,3 +23,10 @@ idle-delay=uint32 0
 
 [org/gnome/mutter]
 experimental-features=['scale-monitor-framebuffer', 'xwayland-native-scaling']
+
+[org/gnome/desktop/interface]
+font-name='Inter 11'
+document-font-name='Inter 11'
+monospace-font-name='Noto Sans Mono 11'
+font-antialiasing='grayscale'
+font-hinting='slight'
