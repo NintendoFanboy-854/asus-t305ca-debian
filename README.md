@@ -8,7 +8,7 @@
    - Realtek ALC274 + TI 功放 MCLK/EAPD 按需门控（待机休眠、避免低频噪声）
    - 耳机自动静音钩子（兼容 PipeWire）与 4 扬声器方向 ALSA 控件 (`Speaker Orientation`)
    - 双麦克风相位修复（`inv_dmic_split`）
-   - 提取自原厂 ICEsound 的 8 段扬声器 EQ（`50-t305ca-speaker-dsp.conf` + `t305ca-speaker-dsp.lua`，仅在扬声器路径激活）；扬声器和麦克风 EQ 都做成 WirePlumber 透明智能滤镜（`Audio/Sink/Internal`、`Audio/Source/Internal`），声音设置里只显示一个扬声器和一个麦克风
+   - 提取自原厂 ICEsound 的 8 段扬声器 EQ（`50-t305ca-speaker-dsp.conf` + `t305ca-speaker-dsp.lua`，仅在扬声器路径激活）；扬声器和麦克风 EQ 作为 PipeWire 原生 filter-chain（`/etc/pipewire/pipewire.conf.d/50-t305ca-dsp.conf`）运行，原始 ALSA 节点被标记为 `Audio/Sink/Internal`、`Audio/Source/Internal` 隐藏，声音设置里只显示一个扬声器和一个麦克风；接 3.5mm 耳机或耳麦时由 `t305ca-speaker-dsp.lua` 把 EQ 置平
    - 3.5mm 耳机麦克风 (`Node 0x19`)、DAC 保护、WirePlumber 限幅器（需要 `swh-plugins`）、DMIC 三段 EQ（`51-t305ca-dmic-dsp.conf`）、反相麦克风通道静音 (`Inverted nocap`)
    - `t305ca-speaker-rotate.service` 监听 `iio-sensor-proxy` 自动同步扬声器声道方向
 2. **前后摄像头与电源管理 (`dkms/t305ca-tps68470-1.0` + `dkms/t305ca-ov13850-1.0` + `libcamera`)**

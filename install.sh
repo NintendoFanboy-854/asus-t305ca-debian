@@ -87,7 +87,8 @@ install -D -m 0644 "$SCRIPT_DIR/configs/udev/90-alsa-restore.rules" /etc/udev/ru
 install -D -m 0644 "$SCRIPT_DIR/configs/udev/99-t305ca-fprint-wakeup.rules" /etc/udev/rules.d/99-t305ca-fprint-wakeup.rules
 install -D -m 0644 "$SCRIPT_DIR/configs/udev/99-t305ca-keyboard-bind.rules" /etc/udev/rules.d/99-t305ca-keyboard-bind.rules
 install -D -m 0644 "$SCRIPT_DIR/configs/wireplumber/wireplumber.conf.d/50-t305ca-speaker-dsp.conf" /etc/wireplumber/wireplumber.conf.d/50-t305ca-speaker-dsp.conf
-install -D -m 0644 "$SCRIPT_DIR/configs/wireplumber/wireplumber.conf.d/51-t305ca-dmic-dsp.conf" /etc/wireplumber/wireplumber.conf.d/51-t305ca-dmic-dsp.conf
+install -D -m 0644 "$SCRIPT_DIR/configs/pipewire/pipewire.conf.d/50-t305ca-dsp.conf" /etc/pipewire/pipewire.conf.d/50-t305ca-dsp.conf
+rm -f /etc/wireplumber/wireplumber.conf.d/51-t305ca-dmic-dsp.conf
 install -D -m 0644 "$SCRIPT_DIR/configs/wireplumber/scripts/t305ca-speaker-dsp.lua" /etc/wireplumber/scripts/t305ca-speaker-dsp.lua
 install -D -m 0755 "$SCRIPT_DIR/configs/speaker-rotate/t305ca-speaker-rotate.py" /usr/local/bin/t305ca-speaker-rotate.py
 install -D -m 0644 "$SCRIPT_DIR/configs/speaker-rotate/t305ca-speaker-rotate.service" /etc/systemd/system/t305ca-speaker-rotate.service

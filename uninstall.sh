@@ -22,6 +22,7 @@ rm -f \
   /etc/udev/rules.d/99-t305ca-keyboard-bind.rules \
   /etc/fonts/local.conf \
   /etc/wireplumber/wireplumber.conf.d/51-t305ca-dmic-dsp.conf \
+  /etc/pipewire/pipewire.conf.d/50-t305ca-dsp.conf \
   /etc/systemd/system/t305ca-dptf-trips.service \
   /usr/local/bin/t305ca-power-mode.py \
   /etc/systemd/system/t305ca-power-mode.service \
